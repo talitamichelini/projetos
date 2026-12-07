@@ -130,6 +130,375 @@
             cursor: pointer;
         }
 
+        .arquivos {
+            margin-top: 22px;
+            padding-top: 16px;
+            border-top: 1px solid #e2e8e3;
+        }
+
+        .arquivos h3 {
+            font-size: 15px;
+            margin: 0 0 10px;
+        }
+
+        .lista-anexos {
+            list-style: none;
+            margin: 0 0 12px;
+            padding: 0;
+            display: grid;
+            gap: 8px;
+        }
+
+        .anexo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 10px;
+            border: 1px solid #e2e8e3;
+            border-radius: 8px;
+        }
+
+        .anexo-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            font-size: 14px;
+        }
+
+        .anexo-info a {
+            color: #0F5132;
+            font-weight: bold;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .anexo-info span {
+            color: #68756d;
+            font-size: 12px;
+        }
+
+        .miniatura, .icone-arquivo {
+            width: 48px;
+            height: 48px;
+            border-radius: 6px;
+            flex-shrink: 0;
+            background: #f4f6f4;
+        }
+
+        .miniatura {
+            object-fit: cover;
+            display: block;
+        }
+
+        .icone-arquivo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: bold;
+            color: #68756d;
+        }
+
+        .anexo button {
+            margin-top: 0;
+            padding: 6px 10px;
+            font-size: 13px;
+            background: white;
+            color: #b02a37;
+            border: 1px solid #f1d3d6;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px dashed #c7d2ca;
+            border-radius: 8px;
+            background: #f9fbf9;
+            font: inherit;
+        }
+
+        .dica {
+            color: #68756d;
+            font-size: 12px;
+            margin: 6px 0 0;
+        }
+
+        .botao-secundario {
+            background: white;
+            color: #0F5132;
+            border: 1px solid #0F5132;
+        }
+
+        .arquivo-card {
+            border: 1px solid #e2e8e3;
+            border-left: 4px solid #e2e8e3;
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .arquivo-card.status-pendente { border-left-color: #e9bd45; }
+        .arquivo-card.status-ajuste { border-left-color: #b02a37; }
+        .arquivo-card.status-aprovado { border-left-color: #198754; }
+
+        .arquivo-topo {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            align-items: flex-start;
+        }
+
+        .arquivo-topo a {
+            color: #0F5132;
+            font-weight: bold;
+            word-break: break-word;
+        }
+
+        .meta {
+            color: #68756d;
+            font-size: 12px;
+            margin-top: 2px;
+        }
+
+        .selo {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .selo.pendente { background: #fdf3d3; color: #8a6400; }
+        .selo.ajuste { background: #fbe7e4; color: #b02a37; }
+        .selo.aprovado { background: #e6f4ec; color: #146c43; }
+        .selo.referencia { background: #eef0f3; color: #4b5563; }
+
+        .previa {
+            display: block;
+            max-width: 100%;
+            max-height: 320px;
+            margin-top: 10px;
+            border-radius: 8px;
+            border: 1px solid #e2e8e3;
+        }
+
+        .legenda-box {
+            background: #f4f6f4;
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-top: 10px;
+            font-size: 14px;
+            white-space: pre-wrap;
+        }
+
+        .conversa {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0 0;
+            display: grid;
+            gap: 6px;
+        }
+
+        .msg {
+            background: #f4f6f4;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 14px;
+        }
+
+        .msg.gestao { background: #eef3f0; }
+        .msg.aprovado { background: #e6f4ec; }
+        .msg.ajuste { background: #fbe7e4; }
+
+        .msg small {
+            color: #68756d;
+            margin-left: 6px;
+        }
+
+        .msg p {
+            margin: 2px 0 0;
+            white-space: pre-wrap;
+        }
+
+        .linha-botoes {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .linha-botoes button {
+            margin-top: 8px;
+        }
+
+        .botao-perigo {
+            background: white;
+            color: #b02a37;
+            border: 1px solid #f1d3d6;
+        }
+
+        details.nova-versao {
+            margin-top: 10px;
+        }
+
+        details.nova-versao summary {
+            cursor: pointer;
+            color: #0F5132;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .aviso-ajuste {
+            background: #fbe7e4;
+            color: #8a1f2b;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .chip {
+            margin: 0;
+            padding: 7px 14px;
+            border-radius: 999px;
+            background: white;
+            color: #26352d;
+            border: 1px solid #d5ded7;
+            font-weight: normal;
+            font-size: 14px;
+        }
+
+        .chip.ativo {
+            background: #0F5132;
+            color: white;
+            border-color: #0F5132;
+        }
+
+        .lista {
+            background: white;
+            border: 1px solid #e2e8e3;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 18px;
+            border-bottom: 1px solid #e2e8e3;
+            border-left: 4px solid transparent;
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .item:last-child { border-bottom: 0; }
+        .item:hover { background: #f8faf8; }
+        .item.com-ajuste { border-left-color: #b02a37; }
+        .item.com-atraso { border-left-color: #e9bd45; }
+
+        .item-principal {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+        }
+
+        .item-titulo { font-weight: bold; }
+
+        .item-meta {
+            color: #68756d;
+            font-size: 13px;
+        }
+
+        .item-badges {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .item-badges .selo { font-size: 11px; padding: 2px 8px; }
+
+        .clipe {
+            color: #68756d;
+            font-size: 12px;
+        }
+
+        .item-lado {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .item-prazo {
+            color: #68756d;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .item-prazo.atrasado {
+            color: #b02a37;
+            font-weight: bold;
+        }
+
+        .selo-tarefa {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .selo-tarefa.andamento { background: #fdf3d3; color: #8a6400; }
+        .selo-tarefa.atrasado { background: #fbe7e4; color: #b02a37; }
+        .selo-tarefa.concluido { background: #e6f4ec; color: #146c43; }
+
+        .faixa-ajuste {
+            background: #fbe7e4;
+            color: #8a1f2b;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+            font-size: 14px;
+        }
+
+        .voltar {
+            display: inline-block;
+            color: #68756d;
+            text-decoration: none;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .voltar:hover { color: #0F5132; }
+
+        .detalhe-topo {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        @media (max-width: 560px) {
+            .item { flex-direction: column; align-items: flex-start; }
+            .item-lado { flex-direction: row; align-items: center; }
+        }
+
         .vazio {
             background: white;
             padding: 24px;
@@ -141,7 +510,7 @@
 
 <body>
 <main>
-    <header>
+    <header id="cabecalho">
         <h1>Olá, {{ nome }}!</h1>
         <p class="subtitulo">Acompanhe suas entregas e atualize suas tarefas.</p>
     </header>
@@ -153,52 +522,415 @@
 
 <script>
     const token = {{ token | tojson }};
+    let limiteMb = 15;
+    let aceitos = "";
+
+    function tamanhoBR(bytes) {
+        return bytes >= 1048576
+            ? (bytes / 1048576).toFixed(1).replace(".", ",") + " MB"
+            : Math.max(1, Math.round(bytes / 1024)) + " KB";
+    }
+
+    const STATUS_TXT = {
+        pendente: "Aguardando aprovação",
+        ajuste: "Ajuste solicitado",
+        aprovado: "Aprovado",
+        referencia: "Referência da gestão"
+    };
+
+    const ACAO_TXT = {
+        aprovado: "✅ Aprovou",
+        ajuste: "✏️ Pediu ajuste",
+        nova_versao: "🔄 Nova versão"
+    };
+
+    function dataCurta(iso) {
+        return new Date(iso).toLocaleString("pt-BR", {
+            day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+        });
+    }
+
+    function htmlConversa(comentarios) {
+        if (!comentarios.length) return "";
+
+        return `<ul class="conversa">${comentarios.map(c => `
+            <li class="msg ${c.autor_tipo === "admin" ? "gestao" : ""} ${c.acao}">
+                <b>${escapar(c.autor_nome)}</b>
+                ${ACAO_TXT[c.acao] ? ` · ${ACAO_TXT[c.acao]}` : ""}
+                <small>${dataCurta(c.criado_em)}</small>
+                ${c.texto ? `<p>${escapar(c.texto)}</p>` : ""}
+            </li>`).join("")}</ul>`;
+    }
+
+    function htmlAnexos(anexos) {
+        if (!anexos.length) {
+            return '<p class="dica" style="margin-bottom:10px">Nenhum arquivo enviado.</p>';
+        }
+
+        return anexos.map(a => {
+            const url = `/api/profissional/${token}/anexos/${a.id}`;
+            const autor = a.enviado_por_tipo === "admin"
+                ? `Enviado pela gestão (${escapar(a.enviado_por_nome)})`
+                : (a.pode_excluir || a.status === "aprovado" ? "Enviado por você" : escapar(a.enviado_por_nome));
+
+            return `
+                <div class="arquivo-card status-${a.status}">
+                    <div class="arquivo-topo">
+                        <div>
+                            <a href="${url}" target="_blank" rel="noopener">${escapar(a.nome)}</a>
+                            <div class="meta">
+                                ${a.versao > 1 ? `Versão ${a.versao} · ` : ""}${tamanhoBR(a.tamanho)} · ${autor}
+                            </div>
+                        </div>
+                        <span class="selo ${a.status}">${STATUS_TXT[a.status] || a.status}</span>
+                    </div>
+
+                    ${a.imagem
+                        ? `<a href="${url}" target="_blank" rel="noopener"><img class="previa" src="${url}" alt="" loading="lazy"></a>`
+                        : ""}
+
+                    ${a.legenda ? `<div class="legenda-box"><b>Legenda:</b> ${escapar(a.legenda)}</div>` : ""}
+
+                    ${a.status === "ajuste"
+                        ? '<div class="aviso-ajuste">A gestão pediu ajuste. Veja o comentário abaixo e envie uma nova versão.</div>'
+                        : ""}
+
+                    ${htmlConversa(a.comentarios || [])}
+
+                    <textarea id="coment-${a.id}" rows="2" placeholder="Escreva um comentário ou dúvida"
+                        style="margin-top:10px;min-height:0"></textarea>
+                    <div class="linha-botoes">
+                        <button type="button" class="botao-secundario" onclick="comentar(${a.id}, ${a.tarefa_id})">Comentar</button>
+                        ${a.pode_excluir
+                            ? `<button type="button" class="botao-perigo" onclick="excluirAnexo(${a.id}, ${a.tarefa_id})">Excluir</button>`
+                            : ""}
+                    </div>
+
+                    ${a.pode_nova_versao ? `
+                        <details class="nova-versao" ${a.status === "ajuste" ? "open" : ""}>
+                            <summary>Enviar nova versão</summary>
+                            <input type="file" id="versao-${a.id}" accept="${aceitos}" style="margin-top:8px">
+                            <label for="legenda-versao-${a.id}">Legenda</label>
+                            <textarea id="legenda-versao-${a.id}" rows="3">${escapar(a.legenda)}</textarea>
+                            <button type="button" id="btn-versao-${a.id}" onclick="enviarVersao(${a.id}, ${a.tarefa_id})">
+                                Enviar versão ${a.versao + 1}
+                            </button>
+                        </details>` : ""}
+                </div>`;
+        }).join("");
+    }
+
+    function mostrarAnexos(tarefaId, anexos) {
+        const tarefa = tarefasProf.find(t => t.id === tarefaId);
+        if (tarefa) tarefa.anexos = anexos || [];
+
+        const caixa = document.getElementById(`anexos-${tarefaId}`);
+        if (caixa) caixa.innerHTML = htmlAnexos(anexos || []);
+    }
+
+    // Atualiza só a lista de arquivos, sem apagar o que foi digitado em outras tarefas.
+    async function atualizarAnexos(tarefaId) {
+        const resposta = await fetch(`/api/profissional/${token}/tarefas`);
+        const dados = await resposta.json();
+        const tarefa = (dados.tarefas || []).find(t => t.id === tarefaId);
+        mostrarAnexos(tarefaId, tarefa ? tarefa.anexos : []);
+    }
+
+    async function postar(url, opcoes) {
+        const resposta = await fetch(url, opcoes);
+        let dados = {};
+        try { dados = await resposta.json(); } catch (_) {}
+        if (!resposta.ok) throw new Error(dados.erro || "Não foi possível concluir.");
+        return dados;
+    }
+
+    function dentroDoLimite(arquivos) {
+        const total = [...arquivos].reduce((s, f) => s + f.size, 0);
+        if (total > limiteMb * 1024 * 1024) {
+            alert(`Os arquivos somam mais de ${limiteMb} MB. Envie em partes menores.`);
+            return false;
+        }
+        return true;
+    }
+
+    async function enviarArquivos(tarefaId) {
+        const campo = document.getElementById(`arquivos-${tarefaId}`);
+        const legenda = document.getElementById(`legenda-${tarefaId}`);
+        const botao = document.getElementById(`enviar-${tarefaId}`);
+
+        if (!campo.files.length) {
+            alert("Selecione pelo menos um arquivo.");
+            return;
+        }
+        if (!dentroDoLimite(campo.files)) return;
+
+        const corpo = new FormData();
+        [...campo.files].forEach(f => corpo.append("arquivos", f));
+        corpo.append("legenda", legenda.value);
+
+        botao.disabled = true;
+        botao.textContent = "Enviando...";
+
+        try {
+            const dados = await postar(
+                `/api/profissional/${token}/tarefas/${tarefaId}/anexos`,
+                { method: "POST", body: corpo }
+            );
+            campo.value = "";
+            legenda.value = "";
+            mostrarAnexos(tarefaId, dados.anexos);
+        } catch (erro) {
+            alert(erro.message);
+        } finally {
+            botao.disabled = false;
+            botao.textContent = "Enviar para aprovação";
+        }
+    }
+
+    async function enviarVersao(anexoId, tarefaId) {
+        const campo = document.getElementById(`versao-${anexoId}`);
+        const legenda = document.getElementById(`legenda-versao-${anexoId}`);
+        const botao = document.getElementById(`btn-versao-${anexoId}`);
+
+        if (!campo.files.length) {
+            alert("Selecione o arquivo da nova versão.");
+            return;
+        }
+        if (!dentroDoLimite(campo.files)) return;
+
+        const corpo = new FormData();
+        corpo.append("arquivos", campo.files[0]);
+        corpo.append("legenda", legenda.value);
+
+        botao.disabled = true;
+        botao.textContent = "Enviando...";
+
+        try {
+            const dados = await postar(
+                `/api/profissional/${token}/anexos/${anexoId}/versao`,
+                { method: "POST", body: corpo }
+            );
+            mostrarAnexos(tarefaId, dados.anexos);
+        } catch (erro) {
+            alert(erro.message);
+            botao.disabled = false;
+            botao.textContent = "Enviar nova versão";
+        }
+    }
+
+    async function comentar(anexoId, tarefaId) {
+        const campo = document.getElementById(`coment-${anexoId}`);
+        const texto = campo.value.trim();
+
+        if (!texto) {
+            alert("Escreva um comentário.");
+            return;
+        }
+
+        try {
+            const dados = await postar(
+                `/api/profissional/${token}/anexos/${anexoId}/comentarios`,
+                {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({texto})
+                }
+            );
+            mostrarAnexos(tarefaId, dados.anexos);
+        } catch (erro) {
+            alert(erro.message);
+        }
+    }
+
+    async function excluirAnexo(anexoId, tarefaId) {
+        if (!confirm("Excluir este arquivo e todas as versões dele?")) return;
+
+        try {
+            await postar(
+                `/api/profissional/${token}/anexos/${anexoId}`,
+                { method: "DELETE" }
+            );
+            await atualizarAnexos(tarefaId);
+        } catch (erro) {
+            alert(erro.message);
+        }
+    }
+
+    // Atualização automática: a cada minuto, só se ninguém estiver digitando.
+    function alguemDigitando() {
+        const ativo = document.activeElement;
+        if (ativo && ["INPUT", "TEXTAREA", "SELECT"].includes(ativo.tagName)) return true;
+
+        const campos = [...document.querySelectorAll("textarea, input[type=file]")];
+        return campos.some(el =>
+            el.type === "file" ? el.files.length : el.value !== el.defaultValue
+        );
+    }
+
+    setInterval(async () => {
+        if (document.visibilityState !== "visible" || alguemDigitando()) return;
+
+        try {
+            const resposta = await fetch(`/api/profissional/${token}/tarefas`);
+            if (!resposta.ok) return;
+            const dados = await resposta.json();
+            tarefasProf = dados.tarefas || [];
+
+            if (idDaRota()) {
+                // No detalhe: atualiza só arquivos e comentários.
+                for (const tarefa of tarefasProf) {
+                    const caixa = document.getElementById(`anexos-${tarefa.id}`);
+                    if (caixa) caixa.innerHTML = htmlAnexos(tarefa.anexos || []);
+                }
+            } else {
+                renderizar();
+            }
+        } catch (_) {}
+    }, 60000);
+
+    // ===== Navegação: lista de tarefas (#/) e detalhe (#/tarefa/ID) =====
+    let tarefasProf = [];
+    let filtroLista = "todas";
+
+    const estaAtrasada = t =>
+        t.status !== "concluido" && new Date(String(t.prazo).replace(" ", "T")) < new Date();
+
+    const statusDaTarefa = t =>
+        t.status === "concluido" ? "concluido" : (estaAtrasada(t) ? "atrasado" : "andamento");
+
+    const ROTULO_TAREFA = {
+        andamento: "Em andamento",
+        atrasado: "Atrasado",
+        concluido: "Concluído"
+    };
+
+    const contarArquivos = (t, status) =>
+        (t.anexos || []).filter(a => a.status === status).length;
+
+    function idDaRota() {
+        const m = location.hash.match(/^#\/tarefa\/(\d+)/);
+        return m ? Number(m[1]) : null;
+    }
 
     async function carregarTarefas() {
-        const resposta = await fetch(
-            `/api/profissional/${token}/tarefas`
-        );
-
-        const dados = await resposta.json();
         const lista = document.getElementById("lista-tarefas");
+        const resposta = await fetch(`/api/profissional/${token}/tarefas`);
+        const dados = await resposta.json();
 
         if (!resposta.ok) {
             lista.textContent = dados.erro || "Não foi possível carregar as tarefas.";
             return;
         }
 
-        if (!dados.tarefas.length) {
-            lista.innerHTML = '<div class="vazio">Você não possui tarefas cadastradas.</div>';
-            return;
+        limiteMb = dados.limite_mb;
+        aceitos = (dados.extensoes || []).map(e => "." + e).join(",");
+        tarefasProf = dados.tarefas || [];
+
+        renderizar();
+    }
+
+    function renderizar() {
+        const id = idDaRota();
+        const tarefa = id ? tarefasProf.find(t => t.id === id) : null;
+        const lista = document.getElementById("lista-tarefas");
+
+        document.getElementById("cabecalho").style.display = tarefa ? "none" : "";
+        lista.innerHTML = tarefa ? telaDetalhe(tarefa) : telaLista();
+    }
+
+    function telaLista() {
+        if (!tarefasProf.length) {
+            return '<div class="vazio">Você não possui tarefas cadastradas.</div>';
         }
 
-        lista.innerHTML = dados.tarefas.map(tarefa => `
+        const peso = t =>
+            contarArquivos(t, "ajuste") ? 0
+            : ({ atrasado: 1, andamento: 2, concluido: 3 })[statusDaTarefa(t)];
+
+        const ordenadas = [...tarefasProf].sort((a, b) =>
+            peso(a) - peso(b) || String(a.prazo).localeCompare(String(b.prazo))
+        );
+
+        const filtros = [
+            ["todas", "Todas", tarefasProf.length],
+            ["andamento", "Em andamento", tarefasProf.filter(t => statusDaTarefa(t) === "andamento").length],
+            ["atrasado", "Atrasadas", tarefasProf.filter(t => statusDaTarefa(t) === "atrasado").length],
+            ["ajuste", "Com ajuste", tarefasProf.filter(t => contarArquivos(t, "ajuste")).length],
+            ["concluido", "Concluídas", tarefasProf.filter(t => statusDaTarefa(t) === "concluido").length]
+        ];
+
+        const visiveis = ordenadas.filter(t =>
+            filtroLista === "todas"
+            || (filtroLista === "ajuste" ? contarArquivos(t, "ajuste") > 0 : statusDaTarefa(t) === filtroLista)
+        );
+
+        const ajustes = tarefasProf.reduce((s, t) => s + contarArquivos(t, "ajuste"), 0);
+
+        return `
+            ${ajustes ? `<div class="faixa-ajuste">✏️ ${ajustes} arquivo(s) com ajuste solicitado pela gestão.</div>` : ""}
+
+            <div class="chips">
+                ${filtros.map(([chave, nome, n]) => `
+                    <button type="button" class="chip ${filtroLista === chave ? "ativo" : ""}"
+                        onclick="filtrar('${chave}')">${nome} (${n})</button>
+                `).join("")}
+            </div>
+
+            <div class="lista">
+                ${visiveis.map(t => {
+                    const st = statusDaTarefa(t);
+                    const nAjuste = contarArquivos(t, "ajuste");
+                    const nPend = contarArquivos(t, "pendente");
+                    const nArq = (t.anexos || []).length;
+
+                    return `
+                        <a class="item ${nAjuste ? "com-ajuste" : st === "atrasado" ? "com-atraso" : ""}" href="#/tarefa/${t.id}">
+                            <div class="item-principal">
+                                <span class="item-titulo">${escapar(t.titulo)}</span>
+                                <span class="item-meta">${escapar(t.conta_nome)} · ${escapar(t.servico_nome || "—")}</span>
+                                <span class="item-badges">
+                                    ${nAjuste ? `<span class="selo ajuste">${nAjuste} com ajuste</span>` : ""}
+                                    ${nPend ? `<span class="selo pendente">${nPend} aguardando</span>` : ""}
+                                    ${nArq ? `<span class="clipe">📎 ${nArq}</span>` : ""}
+                                </span>
+                            </div>
+                            <div class="item-lado">
+                                <span class="selo-tarefa ${st}">${ROTULO_TAREFA[st]}</span>
+                                <span class="item-prazo ${st === "atrasado" ? "atrasado" : ""}">${formatarPrazo(t.prazo)}</span>
+                            </div>
+                        </a>`;
+                }).join("") || '<div class="vazio">Nenhuma tarefa neste filtro.</div>'}
+            </div>`;
+    }
+
+    function filtrar(chave) {
+        filtroLista = chave;
+        renderizar();
+    }
+
+    function telaDetalhe(tarefa) {
+        const st = statusDaTarefa(tarefa);
+
+        return `
+            <a class="voltar" href="#/">← Minhas tarefas</a>
+
             <article class="tarefa">
-                <h2>${escapar(tarefa.titulo)}</h2>
+                <div class="detalhe-topo">
+                    <h2>${escapar(tarefa.titulo)}</h2>
+                    <span class="selo-tarefa ${st}">${ROTULO_TAREFA[st]}</span>
+                </div>
 
-                <p class="detalhe">
-                    Cliente: ${escapar(tarefa.conta_nome)}
-                </p>
-
-                <p class="detalhe">
-                    Serviço: ${escapar(tarefa.servico_nome || "—")}
-                </p>
-
-                <p class="detalhe">
-                    Prazo: ${formatarPrazo(tarefa.prazo)}
-                </p>
+                <p class="detalhe">Cliente: ${escapar(tarefa.conta_nome)}</p>
+                <p class="detalhe">Serviço: ${escapar(tarefa.servico_nome || "—")}</p>
+                <p class="detalhe">Prazo: ${formatarPrazo(tarefa.prazo)}</p>
 
                 <label>Status</label>
-
-<button
-    type="button"
-    id="status-${tarefa.id}"
-    class="status-toggle ${tarefa.status}"
-    onclick="alternarStatus(${tarefa.id})"
->
-    <span class="trilho"></span>
-<span>${tarefa.status === "concluido" ? "Concluído" : "Em andamento"}</span>
-</button>
+                <button type="button" id="status-${tarefa.id}"
+                    class="status-toggle ${tarefa.status}"
+                    onclick="alternarStatus(${tarefa.id})">
+                    <span class="trilho"></span>
+                    <span>${tarefa.status === "concluido" ? "Concluído" : "Em andamento"}</span>
+                </button>
 
                 <label for="obs-${tarefa.id}">Observação</label>
                 <textarea id="obs-${tarefa.id}">${escapar(tarefa.observacao || "")}</textarea>
@@ -206,9 +938,28 @@
                 <button onclick="salvarTarefa(${tarefa.id})">
                     Salvar atualização
                 </button>
-            </article>
-        `).join("");
+
+                <div class="arquivos">
+                    <h3>Arquivos</h3>
+                    <div id="anexos-${tarefa.id}">${htmlAnexos(tarefa.anexos || [])}</div>
+
+                    <label for="arquivos-${tarefa.id}">Novo envio</label>
+                    <input type="file" id="arquivos-${tarefa.id}" multiple accept="${aceitos}">
+                    <p class="dica">Imagens, PDF, Office, ZIP e vídeos · até ${limiteMb} MB por envio</p>
+                    <label for="legenda-${tarefa.id}">Legenda <span style="font-weight:normal;color:#68756d">(opcional)</span></label>
+                    <textarea id="legenda-${tarefa.id}" rows="3" placeholder="Texto que acompanha a arte"></textarea>
+                    <button type="button" class="botao-secundario" id="enviar-${tarefa.id}"
+                        onclick="enviarArquivos(${tarefa.id})">
+                        Enviar para aprovação
+                    </button>
+                </div>
+            </article>`;
     }
+
+    window.addEventListener("hashchange", () => {
+        renderizar();
+        window.scrollTo(0, 0);
+    });
 
 function alternarStatus(id) {
     const botao = document.getElementById(`status-${id}`);
@@ -264,7 +1015,10 @@ const status = botaoStatus.classList.contains("concluido")
         const data = new Date(valor);
         return Number.isNaN(data.getTime())
             ? valor
-            : data.toLocaleString("pt-BR");
+            : data.toLocaleString("pt-BR", {
+                day: "2-digit", month: "2-digit", year: "numeric",
+                hour: "2-digit", minute: "2-digit"
+            }).replace(",", "");
     }
 
     carregarTarefas();
