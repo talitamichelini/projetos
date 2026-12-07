@@ -3,6 +3,7 @@ import os
 import sqlite3
 import smtplib
 import secrets
+import uuid
 from email.message import EmailMessage
 from dotenv import load_dotenv
 from flask import (
@@ -113,20 +114,82 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "false").lower() == "true",
-    PERMANENT_SESSION_LIFETIME=timedelta(hours=8)
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30)
 )
 app.secret_key = os.getenv("SECRET_KEY")
 
+# ===== Anexos (arquivos enviados nas tarefas) =====
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Pasta fora de /static: os arquivos só saem pelas rotas protegidas.
+PASTA_ANEXOS = os.getenv("PASTA_ANEXOS") or os.path.join(BASE_DIR, "anexos")
+LIMITE_UPLOAD_MB = int(os.getenv("LIMITE_UPLOAD_MB", "15"))
+app.config["MAX_CONTENT_LENGTH"] = LIMITE_UPLOAD_MB * 1024 * 1024
+
+TIPOS_PERMITIDOS = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "gif": "image/gif",
+    "webp": "image/webp",
+    "pdf": "application/pdf",
+    "doc": "application/msword",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xls": "application/vnd.ms-excel",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "ppt": "application/vnd.ms-powerpoint",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "txt": "text/plain",
+    "csv": "text/csv",
+    "zip": "application/zip",
+    "mp4": "video/mp4",
+    "mov": "video/quicktime",
+}
+
+# Tipos que abrem direto no navegador; o resto é baixado.
+TIPOS_INLINE = {"png", "jpg", "jpeg", "gif", "webp", "pdf", "mp4", "mov"}
+TIPOS_IMAGEM = {"png", "jpg", "jpeg", "gif", "webp"}
+
+# Nome exibido para quem entra pelo ADMIN_TOKEN do .env
+NOME_ADMIN_PRINCIPAL = os.getenv("ADMIN_NOME", "Gabrielle")
+
+@app.errorhandler(413)
+def arquivo_grande_demais(_erro):
+    return {
+        "erro": f"Envio maior que o limite de {LIMITE_UPLOAD_MB} MB."
+    }, 413
+
 @app.route("/admin/<token>")
 def acesso_admin(token):
-    token_correto = os.getenv("ADMIN_TOKEN", "")
+    token_principal = os.getenv("ADMIN_TOKEN", "")
 
-    if not token_correto or not secrets.compare_digest(
-        token, token_correto
-    ):
+    # Administradora principal (token do .env)
+    if token_principal and secrets.compare_digest(token, token_principal):
+        session.clear()
+        session["admin_autorizado"] = True
+        session["admin_id"] = None
+        session["admin_nome"] = NOME_ADMIN_PRINCIPAL
+        session.permanent = True
+        return redirect("/")
+
+    # Demais administradores (link individual)
+    conexao = conectar_banco()
+    try:
+        admin = conexao.execute("""
+            SELECT id, nome
+            FROM administradores
+            WHERE access_token = ? AND ativo = 1
+        """, (token,)).fetchone()
+    finally:
+        conexao.close()
+
+    if not admin:
         return "Acesso não autorizado.", 403
 
+    session.clear()
     session["admin_autorizado"] = True
+    session["admin_id"] = admin["id"]
+    session["admin_nome"] = admin["nome"]
     session.permanent = True
 
     return redirect("/")
@@ -138,6 +201,11 @@ def proteger_painel():
         "acesso_profissional",
         "listar_tarefas_profissional",
         "atualizar_tarefa_profissional",
+        "enviar_anexos_profissional",
+        "baixar_anexo_profissional",
+        "excluir_anexo_profissional",
+        "nova_versao_profissional",
+        "comentar_anexo_profissional",
     }
 
     if request.endpoint in endpoints_publicos:
@@ -148,7 +216,23 @@ def proteger_painel():
 
     if not session.get("admin_autorizado"):
         return "Acesso não autorizado.", 403
-    
+
+    # Administrador desativado perde o acesso na hora.
+    admin_id = session.get("admin_id")
+    if admin_id is not None:
+        conexao = conectar_banco()
+        try:
+            ativo = conexao.execute(
+                "SELECT 1 FROM administradores WHERE id = ? AND ativo = 1",
+                (admin_id,)
+            ).fetchone()
+        finally:
+            conexao.close()
+
+        if not ativo:
+            session.clear()
+            return "Acesso não autorizado.", 403
+
 def enviar_email(destinatario, assunto, mensagem):
     email_remetente = os.getenv("EMAIL_REMETENTE")
     senha_app = os.getenv("EMAIL_SENHA_APP")
@@ -340,6 +424,410 @@ def preparar_tokens_profissionais():
     finally:
         conexao.close()
 
+def preparar_tabela_administradores():
+    conexao = conectar_banco()
+    try:
+        conexao.execute("""
+            CREATE TABLE IF NOT EXISTS administradores (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nome TEXT NOT NULL,
+                access_token TEXT NOT NULL UNIQUE,
+                ativo INTEGER NOT NULL DEFAULT 1,
+                criado_em TEXT NOT NULL
+            )
+        """)
+        conexao.commit()
+    finally:
+        conexao.close()
+
+def preparar_tabela_anexos():
+    conexao = conectar_banco()
+    try:
+        conexao.execute("""
+            CREATE TABLE IF NOT EXISTS anexos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tarefa_id INTEGER NOT NULL,
+                nome_original TEXT NOT NULL,
+                arquivo TEXT NOT NULL UNIQUE,
+                extensao TEXT NOT NULL,
+                tamanho INTEGER NOT NULL,
+                enviado_por_tipo TEXT NOT NULL,
+                enviado_por_id INTEGER,
+                enviado_por_nome TEXT NOT NULL,
+                enviado_em TEXT NOT NULL
+            )
+        """)
+
+        # Colunas do fluxo de aprovação (adicionadas sem perder dados).
+        colunas = {
+            c["name"] for c in
+            conexao.execute("PRAGMA table_info(anexos)").fetchall()
+        }
+        novas_colunas = {
+            "legenda": "TEXT NOT NULL DEFAULT ''",
+            "status_aprovacao": "TEXT NOT NULL DEFAULT 'pendente'",
+            "grupo_id": "INTEGER",
+            "versao": "INTEGER NOT NULL DEFAULT 1",
+            "atual": "INTEGER NOT NULL DEFAULT 1",
+        }
+        for nome, tipo in novas_colunas.items():
+            if nome not in colunas:
+                conexao.execute(f"ALTER TABLE anexos ADD COLUMN {nome} {tipo}")
+
+        # Cada arquivo é o próprio grupo até ganhar uma nova versão.
+        conexao.execute(
+            "UPDATE anexos SET grupo_id = id WHERE grupo_id IS NULL"
+        )
+        # Arquivos enviados pela gestão são referência (sem aprovação).
+        conexao.execute("""
+            UPDATE anexos SET status_aprovacao = 'referencia'
+            WHERE enviado_por_tipo = 'admin'
+              AND status_aprovacao = 'pendente'
+        """)
+
+        conexao.execute("""
+            CREATE INDEX IF NOT EXISTS idx_anexos_tarefa
+            ON anexos (tarefa_id)
+        """)
+        conexao.execute("""
+            CREATE INDEX IF NOT EXISTS idx_anexos_grupo
+            ON anexos (grupo_id)
+        """)
+
+        conexao.execute("""
+            CREATE TABLE IF NOT EXISTS comentarios_anexo (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                grupo_id INTEGER NOT NULL,
+                anexo_id INTEGER NOT NULL,
+                tarefa_id INTEGER NOT NULL,
+                autor_tipo TEXT NOT NULL,
+                autor_id INTEGER,
+                autor_nome TEXT NOT NULL,
+                texto TEXT NOT NULL DEFAULT '',
+                acao TEXT NOT NULL DEFAULT 'comentario',
+                criado_em TEXT NOT NULL
+            )
+        """)
+        conexao.execute("""
+            CREATE INDEX IF NOT EXISTS idx_comentarios_grupo
+            ON comentarios_anexo (grupo_id)
+        """)
+
+        conexao.commit()
+    finally:
+        conexao.close()
+
+    os.makedirs(PASTA_ANEXOS, exist_ok=True)
+
+def preparar_banco():
+    """Roda ao carregar o app (inclusive no PythonAnywhere, via WSGI).
+    Todas as etapas são idempotentes: não apagam nem duplicam nada."""
+    etapas = [
+        preparar_tabela_alertas,
+        preparar_tabela_meses,
+        preparar_cadastros_ativos,
+        preparar_tokens_profissionais,
+        preparar_tabela_administradores,
+        preparar_tabela_anexos,
+    ]
+
+    for etapa in etapas:
+        try:
+            etapa()
+        except Exception as erro:
+            print(f"Aviso: falha em {etapa.__name__}: {erro}")
+
+# ===== Funções de anexos =====
+LIMITE_LEGENDA = 5000
+LIMITE_COMENTARIO = 3000
+
+def nome_seguro_para_exibir(nome):
+    """Mantém acentos e espaços, remove caminho e caracteres de controle."""
+    nome = os.path.basename(str(nome or "").replace("\\", "/")).strip()
+    nome = "".join(c for c in nome if c.isprintable())
+    return nome[:150] or "arquivo"
+
+def extensao_de(nome):
+    return nome.rsplit(".", 1)[-1].lower() if "." in nome else ""
+
+def agora_iso():
+    return datetime.now().isoformat(timespec="seconds")
+
+def comentario_para_dict(c):
+    return {
+        "id": c["id"],
+        "anexo_id": c["anexo_id"],
+        "autor_tipo": c["autor_tipo"],
+        "autor_nome": c["autor_nome"],
+        "texto": c["texto"],
+        "acao": c["acao"],
+        "criado_em": c["criado_em"],
+    }
+
+def anexo_para_dict(anexo, profissional_id=None):
+    dados = {
+        "id": anexo["id"],
+        "tarefa_id": anexo["tarefa_id"],
+        "grupo_id": anexo["grupo_id"] or anexo["id"],
+        "nome": anexo["nome_original"],
+        "extensao": anexo["extensao"],
+        "tamanho": anexo["tamanho"],
+        "imagem": anexo["extensao"] in TIPOS_IMAGEM,
+        "legenda": anexo["legenda"] or "",
+        "status": anexo["status_aprovacao"],
+        "versao": anexo["versao"],
+        "enviado_por_tipo": anexo["enviado_por_tipo"],
+        "enviado_por_nome": anexo["enviado_por_nome"],
+        "enviado_em": anexo["enviado_em"],
+    }
+
+    # Na página do profissional: ele só mexe no que ele mesmo enviou
+    # e enquanto o arquivo não estiver aprovado.
+    if profissional_id is not None:
+        e_dele = (
+            anexo["enviado_por_tipo"] == "profissional"
+            and anexo["enviado_por_id"] == profissional_id
+        )
+        dados["pode_excluir"] = e_dele and anexo["status_aprovacao"] != "aprovado"
+        dados["pode_nova_versao"] = dados["pode_excluir"]
+
+    return dados
+
+def anexos_das_tarefas(conexao, tarefa_ids, profissional_id=None):
+    """Versão atual de cada arquivo, com versões anteriores e comentários."""
+    resultado = {tarefa_id: [] for tarefa_id in tarefa_ids}
+
+    if not tarefa_ids:
+        return resultado
+
+    marcadores = ",".join("?" for _ in tarefa_ids)
+    todos = conexao.execute(f"""
+        SELECT *
+        FROM anexos
+        WHERE tarefa_id IN ({marcadores})
+        ORDER BY grupo_id, versao
+    """, list(tarefa_ids)).fetchall()
+
+    comentarios = conexao.execute(f"""
+        SELECT *
+        FROM comentarios_anexo
+        WHERE tarefa_id IN ({marcadores})
+        ORDER BY criado_em, id
+    """, list(tarefa_ids)).fetchall()
+
+    anteriores = {}
+    for anexo in todos:
+        if not anexo["atual"]:
+            anteriores.setdefault(anexo["grupo_id"], []).append({
+                "id": anexo["id"],
+                "versao": anexo["versao"],
+                "nome": anexo["nome_original"],
+                "imagem": anexo["extensao"] in TIPOS_IMAGEM,
+                "status": anexo["status_aprovacao"],
+                "enviado_em": anexo["enviado_em"],
+            })
+
+    conversa = {}
+    for c in comentarios:
+        conversa.setdefault(c["grupo_id"], []).append(comentario_para_dict(c))
+
+    atuais = sorted(
+        (a for a in todos if a["atual"]),
+        key=lambda a: (a["enviado_em"], a["id"])
+    )
+    for anexo in atuais:
+        dados = anexo_para_dict(anexo, profissional_id)
+        dados["versoes_anteriores"] = anteriores.get(dados["grupo_id"], [])
+        dados["comentarios"] = conversa.get(dados["grupo_id"], [])
+        resultado[anexo["tarefa_id"]].append(dados)
+
+    return resultado
+
+def configuracao_upload():
+    return {
+        "limite_mb": LIMITE_UPLOAD_MB,
+        "extensoes": sorted(TIPOS_PERMITIDOS),
+    }
+
+def remover_arquivos(nomes_arquivos):
+    for nome in nomes_arquivos:
+        caminho = os.path.join(PASTA_ANEXOS, os.path.basename(nome))
+        try:
+            os.remove(caminho)
+        except FileNotFoundError:
+            pass
+        except OSError as erro:
+            print(f"Não foi possível remover o anexo {nome}: {erro}")
+
+def registrar_comentario(conexao, anexo, autor_tipo, autor_id, autor_nome,
+                         texto, acao="comentario"):
+    conexao.execute("""
+        INSERT INTO comentarios_anexo (
+            grupo_id, anexo_id, tarefa_id, autor_tipo, autor_id,
+            autor_nome, texto, acao, criado_em
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        anexo["grupo_id"] or anexo["id"], anexo["id"], anexo["tarefa_id"],
+        autor_tipo, autor_id, autor_nome, texto, acao, agora_iso()
+    ))
+
+def salvar_anexos(conexao, tarefa_id, tipo_autor, autor_id, autor_nome,
+                  substitui=None):
+    """Valida e grava os arquivos de request.files['arquivos'].
+    Se `substitui` (um anexo atual) vier preenchido, grava uma nova versão.
+    Retorna (lista_de_ids, erro)."""
+    arquivos = [
+        a for a in request.files.getlist("arquivos")
+        if a and a.filename
+    ]
+    legenda = (request.form.get("legenda") or "").strip()[:LIMITE_LEGENDA]
+
+    if not arquivos:
+        return None, "Selecione pelo menos um arquivo."
+
+    if substitui is not None and len(arquivos) != 1:
+        return None, "Envie um único arquivo como nova versão."
+
+    # Valida tudo antes de gravar qualquer coisa.
+    for arquivo in arquivos:
+        extensao = extensao_de(nome_seguro_para_exibir(arquivo.filename))
+        if extensao not in TIPOS_PERMITIDOS:
+            return None, (
+                f"Tipo de arquivo não permitido: {arquivo.filename}. "
+                f"Aceitos: {', '.join(sorted(TIPOS_PERMITIDOS))}."
+            )
+
+    os.makedirs(PASTA_ANEXOS, exist_ok=True)
+
+    status = "referencia" if tipo_autor == "admin" else "pendente"
+    gravados = []
+    novos_ids = []
+    agora = agora_iso()
+
+    try:
+        grupo_id = None
+        versao = 1
+
+        if substitui is not None:
+            grupo_id = substitui["grupo_id"] or substitui["id"]
+            versao = conexao.execute(
+                "SELECT MAX(versao) FROM anexos WHERE grupo_id = ?",
+                (grupo_id,)
+            ).fetchone()[0] + 1
+            conexao.execute(
+                "UPDATE anexos SET atual = 0 WHERE grupo_id = ?", (grupo_id,)
+            )
+
+        for arquivo in arquivos:
+            nome_original = nome_seguro_para_exibir(arquivo.filename)
+            extensao = extensao_de(nome_original)
+            nome_disco = f"{uuid.uuid4().hex}.{extensao}"
+            caminho = os.path.join(PASTA_ANEXOS, nome_disco)
+
+            arquivo.save(caminho)
+            gravados.append(nome_disco)
+
+            tamanho = os.path.getsize(caminho)
+            if tamanho == 0:
+                raise ValueError(f"O arquivo {nome_original} está vazio.")
+
+            cursor = conexao.execute("""
+                INSERT INTO anexos (
+                    tarefa_id, nome_original, arquivo, extensao, tamanho,
+                    enviado_por_tipo, enviado_por_id, enviado_por_nome,
+                    enviado_em, legenda, status_aprovacao, grupo_id,
+                    versao, atual
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            """, (
+                tarefa_id, nome_original, nome_disco, extensao, tamanho,
+                tipo_autor, autor_id, autor_nome, agora, legenda, status,
+                grupo_id, versao
+            ))
+            novo_id = cursor.lastrowid
+            novos_ids.append(novo_id)
+
+            if grupo_id is None:
+                conexao.execute(
+                    "UPDATE anexos SET grupo_id = ? WHERE id = ?",
+                    (novo_id, novo_id)
+                )
+            else:
+                novo = conexao.execute(
+                    "SELECT * FROM anexos WHERE id = ?", (novo_id,)
+                ).fetchone()
+                registrar_comentario(
+                    conexao, novo, tipo_autor, autor_id, autor_nome,
+                    f"Enviou a versão {versao}.", "nova_versao"
+                )
+
+        conexao.commit()
+
+    except ValueError as erro:
+        conexao.rollback()
+        remover_arquivos(gravados)
+        return None, str(erro)
+
+    except Exception:
+        conexao.rollback()
+        remover_arquivos(gravados)
+        raise
+
+    return novos_ids, None
+
+def excluir_grupo_anexo(conexao, grupo_id):
+    """Apaga todas as versões e comentários de um arquivo.
+    Retorna os nomes no disco para remover depois do commit."""
+    arquivos = [
+        a["arquivo"] for a in conexao.execute(
+            "SELECT arquivo FROM anexos WHERE grupo_id = ?", (grupo_id,)
+        ).fetchall()
+    ]
+    conexao.execute(
+        "DELETE FROM comentarios_anexo WHERE grupo_id = ?", (grupo_id,)
+    )
+    conexao.execute("DELETE FROM anexos WHERE grupo_id = ?", (grupo_id,))
+    return arquivos
+
+def resposta_download(anexo):
+    caminho = os.path.join(PASTA_ANEXOS, os.path.basename(anexo["arquivo"]))
+
+    if not os.path.isfile(caminho):
+        return {"erro": "Arquivo não encontrado no servidor."}, 404
+
+    extensao = anexo["extensao"]
+    resposta = send_file(
+        caminho,
+        mimetype=TIPOS_PERMITIDOS.get(extensao, "application/octet-stream"),
+        as_attachment=extensao not in TIPOS_INLINE,
+        download_name=anexo["nome_original"],
+    )
+    resposta.headers["X-Content-Type-Options"] = "nosniff"
+    return resposta
+
+def profissional_por_token(conexao, token):
+    return conexao.execute("""
+        SELECT id, nome
+        FROM profissionais
+        WHERE access_token = ? AND ativo = 1
+    """, (token,)).fetchone()
+
+def anexo_do_profissional(conexao, anexo_id, profissional_id):
+    return conexao.execute("""
+        SELECT a.*
+        FROM anexos a
+        JOIN tarefas t ON t.id = a.tarefa_id
+        WHERE a.id = ? AND t.profissional_id = ?
+    """, (anexo_id, profissional_id)).fetchone()
+
+def texto_do_corpo(campo, limite):
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return ""
+    valor = dados.get(campo, "")
+    return valor.strip()[:limite] if isinstance(valor, str) else ""
+
 def texto(dados, campo):
     valor = dados.get(campo, "")
     return valor.strip() if isinstance(valor, str) else ""
@@ -400,7 +888,15 @@ def listar_tarefas_profissional(token):
             ORDER BY t.prazo
         """, (profissional["id"],)).fetchall()
 
-        return {"tarefas": [dict(t) for t in tarefas]}
+        tarefas = [dict(t) for t in tarefas]
+        anexos = anexos_das_tarefas(
+            conexao, [t["id"] for t in tarefas], profissional["id"]
+        )
+
+        for tarefa in tarefas:
+            tarefa["anexos"] = anexos[tarefa["id"]]
+
+        return {"tarefas": tarefas, **configuracao_upload()}
 
     finally:
         conexao.close()
@@ -719,7 +1215,12 @@ def listar_tarefas_api():
                 t.status,
                 t.observacao,
                 t.servico_id,
-                s.nome AS servico_nome
+                s.nome AS servico_nome,
+                (SELECT COUNT(*) FROM anexos a
+                 WHERE a.tarefa_id = t.id AND a.atual = 1) AS total_anexos,
+                (SELECT COUNT(*) FROM anexos a
+                 WHERE a.tarefa_id = t.id AND a.atual = 1
+                   AND a.status_aprovacao = 'pendente') AS anexos_pendentes
             FROM tarefas t
             JOIN contas c ON c.id = t.conta_id
             JOIN profissionais p ON p.id = t.profissional_id
@@ -884,6 +1385,14 @@ def fechar_mes():
             agora.isoformat()
         ))
 
+        # Arquivos anexados também são apagados (não guardamos histórico).
+        arquivos = [
+            a["arquivo"] for a in
+            conexao.execute("SELECT arquivo FROM anexos").fetchall()
+        ]
+        conexao.execute("DELETE FROM comentarios_anexo")
+        conexao.execute("DELETE FROM anexos")
+
         # Exclui primeiro os alertas relacionados às tarefas.
         conexao.execute("DELETE FROM alertas_enviados")
 
@@ -891,6 +1400,9 @@ def fechar_mes():
         conexao.execute("DELETE FROM tarefas")
 
         conexao.commit()
+
+        # Só remove do disco depois que o banco confirmou.
+        remover_arquivos(arquivos)
 
         return {
             "mensagem": "Mês fechado e tarefas removidas.",
@@ -1126,11 +1638,29 @@ def excluir_tarefa_api(tarefa_id):
         if not tarefa:
             return {"erro": "Tarefa não encontrada."}, 404
 
+        arquivos = [
+            a["arquivo"] for a in conexao.execute(
+                "SELECT arquivo FROM anexos WHERE tarefa_id = ?",
+                (tarefa_id,)
+            ).fetchall()
+        ]
+
+        conexao.execute(
+            "DELETE FROM comentarios_anexo WHERE tarefa_id = ?", (tarefa_id,)
+        )
+        conexao.execute(
+            "DELETE FROM anexos WHERE tarefa_id = ?", (tarefa_id,)
+        )
+        conexao.execute(
+            "DELETE FROM alertas_enviados WHERE tarefa_id = ?", (tarefa_id,)
+        )
         conexao.execute(
             "DELETE FROM tarefas WHERE id = ?",
             (tarefa_id,)
         )
         conexao.commit()
+
+        remover_arquivos(arquivos)
 
         return {
             "mensagem": "Tarefa excluída com sucesso!",
@@ -1139,6 +1669,379 @@ def excluir_tarefa_api(tarefa_id):
 
     finally:
         conexao.close()
+
+# ===== ANEXOS: página do profissional =====
+def resposta_anexos_profissional(conexao, tarefa_id, profissional_id, mensagem,
+                                 codigo=200):
+    anexos = anexos_das_tarefas(
+        conexao, [tarefa_id], profissional_id
+    )[tarefa_id]
+    return {"mensagem": mensagem, "anexos": anexos}, codigo
+
+@app.route(
+    "/api/profissional/<token>/tarefas/<int:tarefa_id>/anexos",
+    methods=["POST"]
+)
+def enviar_anexos_profissional(token, tarefa_id):
+    conexao = conectar_banco()
+    try:
+        profissional = profissional_por_token(conexao, token)
+        if not profissional:
+            return {"erro": "Acesso inválido ou desativado."}, 404
+
+        tarefa = conexao.execute("""
+            SELECT id FROM tarefas
+            WHERE id = ? AND profissional_id = ?
+        """, (tarefa_id, profissional["id"])).fetchone()
+
+        if not tarefa:
+            return {"erro": "Tarefa não encontrada."}, 404
+
+        novos, erro = salvar_anexos(
+            conexao, tarefa_id, "profissional",
+            profissional["id"], profissional["nome"]
+        )
+        if erro:
+            return {"erro": erro}, 400
+
+        return resposta_anexos_profissional(
+            conexao, tarefa_id, profissional["id"],
+            f"{len(novos)} arquivo(s) enviado(s) para aprovação!", 201
+        )
+    finally:
+        conexao.close()
+
+@app.route(
+    "/api/profissional/<token>/anexos/<int:anexo_id>/versao",
+    methods=["POST"]
+)
+def nova_versao_profissional(token, anexo_id):
+    conexao = conectar_banco()
+    try:
+        profissional = profissional_por_token(conexao, token)
+        if not profissional:
+            return {"erro": "Acesso inválido ou desativado."}, 404
+
+        anexo = anexo_do_profissional(conexao, anexo_id, profissional["id"])
+        if not anexo or not anexo["atual"]:
+            return {"erro": "Arquivo não encontrado."}, 404
+
+        if not anexo_para_dict(anexo, profissional["id"])["pode_nova_versao"]:
+            return {
+                "erro": "Não é possível enviar nova versão deste arquivo."
+            }, 403
+
+        _, erro = salvar_anexos(
+            conexao, anexo["tarefa_id"], "profissional",
+            profissional["id"], profissional["nome"], substitui=anexo
+        )
+        if erro:
+            return {"erro": erro}, 400
+
+        return resposta_anexos_profissional(
+            conexao, anexo["tarefa_id"], profissional["id"],
+            "Nova versão enviada para aprovação!", 201
+        )
+    finally:
+        conexao.close()
+
+@app.route(
+    "/api/profissional/<token>/anexos/<int:anexo_id>/comentarios",
+    methods=["POST"]
+)
+def comentar_anexo_profissional(token, anexo_id):
+    texto_comentario = texto_do_corpo("texto", LIMITE_COMENTARIO)
+    if not texto_comentario:
+        return {"erro": "Escreva um comentário."}, 400
+
+    conexao = conectar_banco()
+    try:
+        profissional = profissional_por_token(conexao, token)
+        if not profissional:
+            return {"erro": "Acesso inválido ou desativado."}, 404
+
+        anexo = anexo_do_profissional(conexao, anexo_id, profissional["id"])
+        if not anexo:
+            return {"erro": "Arquivo não encontrado."}, 404
+
+        registrar_comentario(
+            conexao, anexo, "profissional", profissional["id"],
+            profissional["nome"], texto_comentario
+        )
+        conexao.commit()
+
+        return resposta_anexos_profissional(
+            conexao, anexo["tarefa_id"], profissional["id"],
+            "Comentário enviado!", 201
+        )
+    finally:
+        conexao.close()
+
+@app.route(
+    "/api/profissional/<token>/anexos/<int:anexo_id>",
+    methods=["GET"]
+)
+def baixar_anexo_profissional(token, anexo_id):
+    conexao = conectar_banco()
+    try:
+        profissional = profissional_por_token(conexao, token)
+        if not profissional:
+            return {"erro": "Acesso inválido ou desativado."}, 404
+
+        anexo = anexo_do_profissional(conexao, anexo_id, profissional["id"])
+    finally:
+        conexao.close()
+
+    if not anexo:
+        return {"erro": "Arquivo não encontrado."}, 404
+
+    return resposta_download(anexo)
+
+@app.route(
+    "/api/profissional/<token>/anexos/<int:anexo_id>",
+    methods=["DELETE"]
+)
+def excluir_anexo_profissional(token, anexo_id):
+    conexao = conectar_banco()
+    try:
+        profissional = profissional_por_token(conexao, token)
+        if not profissional:
+            return {"erro": "Acesso inválido ou desativado."}, 404
+
+        anexo = anexo_do_profissional(conexao, anexo_id, profissional["id"])
+        if not anexo:
+            return {"erro": "Arquivo não encontrado."}, 404
+
+        if not anexo_para_dict(anexo, profissional["id"])["pode_excluir"]:
+            return {
+                "erro": "Você só pode excluir arquivos seus que ainda "
+                        "não foram aprovados."
+            }, 403
+
+        arquivos = excluir_grupo_anexo(conexao, anexo["grupo_id"] or anexo["id"])
+        conexao.commit()
+    finally:
+        conexao.close()
+
+    remover_arquivos(arquivos)
+    return {"mensagem": "Arquivo excluído."}
+
+# ===== ANEXOS: gestão =====
+@app.route("/api/tarefas/<int:tarefa_id>/anexos", methods=["GET"])
+def listar_anexos_tarefa(tarefa_id):
+    conexao = conectar_banco()
+    try:
+        anexos = anexos_das_tarefas(conexao, [tarefa_id])[tarefa_id]
+        return {"anexos": anexos, **configuracao_upload()}
+    finally:
+        conexao.close()
+
+@app.route("/api/tarefas/<int:tarefa_id>/anexos", methods=["POST"])
+def enviar_anexos_admin(tarefa_id):
+    conexao = conectar_banco()
+    try:
+        tarefa = conexao.execute(
+            "SELECT id FROM tarefas WHERE id = ?", (tarefa_id,)
+        ).fetchone()
+
+        if not tarefa:
+            return {"erro": "Tarefa não encontrada."}, 404
+
+        novos, erro = salvar_anexos(
+            conexao, tarefa_id, "admin",
+            session.get("admin_id"),
+            session.get("admin_nome") or NOME_ADMIN_PRINCIPAL
+        )
+        if erro:
+            return {"erro": erro}, 400
+
+        return {
+            "mensagem": f"{len(novos)} arquivo(s) enviado(s)!",
+            "anexos": anexos_das_tarefas(conexao, [tarefa_id])[tarefa_id]
+        }, 201
+    finally:
+        conexao.close()
+
+@app.route("/api/anexos/<int:anexo_id>/avaliar", methods=["POST"])
+def avaliar_anexo(anexo_id):
+    dados = request.get_json(silent=True) or {}
+    acao = dados.get("acao")
+    comentario = texto_do_corpo("comentario", LIMITE_COMENTARIO)
+
+    if acao not in {"aprovar", "ajuste"}:
+        return {"erro": "Ação inválida."}, 400
+
+    if acao == "ajuste" and not comentario:
+        return {"erro": "Descreva o ajuste necessário."}, 400
+
+    conexao = conectar_banco()
+    try:
+        anexo = conexao.execute(
+            "SELECT * FROM anexos WHERE id = ?", (anexo_id,)
+        ).fetchone()
+
+        if not anexo or not anexo["atual"]:
+            return {"erro": "Arquivo não encontrado ou desatualizado."}, 404
+
+        if anexo["status_aprovacao"] == "referencia":
+            return {"erro": "Arquivos de referência não passam por aprovação."}, 400
+
+        novo_status = "aprovado" if acao == "aprovar" else "ajuste"
+
+        conexao.execute(
+            "UPDATE anexos SET status_aprovacao = ? WHERE id = ?",
+            (novo_status, anexo_id)
+        )
+        registrar_comentario(
+            conexao, anexo, "admin", session.get("admin_id"),
+            session.get("admin_nome") or NOME_ADMIN_PRINCIPAL,
+            comentario, novo_status
+        )
+        conexao.commit()
+
+        return {
+            "mensagem": "Aprovado!" if acao == "aprovar" else "Ajuste solicitado.",
+            "status": novo_status
+        }
+    finally:
+        conexao.close()
+
+@app.route("/api/anexos/<int:anexo_id>/comentarios", methods=["POST"])
+def comentar_anexo_admin(anexo_id):
+    texto_comentario = texto_do_corpo("texto", LIMITE_COMENTARIO)
+    if not texto_comentario:
+        return {"erro": "Escreva um comentário."}, 400
+
+    conexao = conectar_banco()
+    try:
+        anexo = conexao.execute(
+            "SELECT * FROM anexos WHERE id = ?", (anexo_id,)
+        ).fetchone()
+
+        if not anexo:
+            return {"erro": "Arquivo não encontrado."}, 404
+
+        registrar_comentario(
+            conexao, anexo, "admin", session.get("admin_id"),
+            session.get("admin_nome") or NOME_ADMIN_PRINCIPAL,
+            texto_comentario
+        )
+        conexao.commit()
+        return {"mensagem": "Comentário enviado!"}, 201
+    finally:
+        conexao.close()
+
+@app.route("/api/anexos/<int:anexo_id>", methods=["GET"])
+def baixar_anexo_admin(anexo_id):
+    conexao = conectar_banco()
+    try:
+        anexo = conexao.execute(
+            "SELECT * FROM anexos WHERE id = ?", (anexo_id,)
+        ).fetchone()
+    finally:
+        conexao.close()
+
+    if not anexo:
+        return {"erro": "Arquivo não encontrado."}, 404
+
+    return resposta_download(anexo)
+
+@app.route("/api/anexos/<int:anexo_id>", methods=["DELETE"])
+def excluir_anexo_admin(anexo_id):
+    conexao = conectar_banco()
+    try:
+        anexo = conexao.execute(
+            "SELECT * FROM anexos WHERE id = ?", (anexo_id,)
+        ).fetchone()
+
+        if not anexo:
+            return {"erro": "Arquivo não encontrado."}, 404
+
+        arquivos = excluir_grupo_anexo(conexao, anexo["grupo_id"] or anexo["id"])
+        conexao.commit()
+    finally:
+        conexao.close()
+
+    remover_arquivos(arquivos)
+    return {"mensagem": "Arquivo excluído."}
+
+# ===== ADMINISTRADORES =====
+@app.route("/api/admin/sessao", methods=["GET"])
+def sessao_admin():
+    return {
+        "id": session.get("admin_id"),
+        "nome": session.get("admin_nome") or NOME_ADMIN_PRINCIPAL,
+        "principal": session.get("admin_id") is None,
+        **configuracao_upload(),
+    }
+
+@app.route("/api/administradores", methods=["GET"])
+def listar_administradores():
+    conexao = conectar_banco()
+    try:
+        admins = conexao.execute("""
+            SELECT id, nome, access_token, criado_em
+            FROM administradores
+            WHERE ativo = 1
+            ORDER BY nome
+        """).fetchall()
+
+        base = request.host_url.rstrip("/")
+
+        return {
+            "principal": NOME_ADMIN_PRINCIPAL,
+            "administradores": [
+                {
+                    "id": a["id"],
+                    "nome": a["nome"],
+                    "criado_em": a["criado_em"],
+                    "link": f"{base}/admin/{a['access_token']}",
+                }
+                for a in admins
+            ]
+        }
+    finally:
+        conexao.close()
+
+@app.route("/api/administradores", methods=["POST"])
+def cadastrar_administrador():
+    dados = request.get_json(silent=True)
+    nome = texto(dados, "nome") if isinstance(dados, dict) else ""
+
+    if not nome:
+        return {"erro": "Informe o nome do administrador."}, 400
+
+    conexao = conectar_banco()
+    try:
+        cursor = conexao.execute("""
+            INSERT INTO administradores (nome, access_token, criado_em)
+            VALUES (?, ?, ?)
+        """, (
+            nome,
+            secrets.token_urlsafe(32),
+            datetime.now().isoformat(timespec="seconds")
+        ))
+        conexao.commit()
+
+        return {
+            "id": cursor.lastrowid,
+            "mensagem": "Administrador cadastrado com sucesso!"
+        }, 201
+    finally:
+        conexao.close()
+
+@app.route(
+    "/api/administradores/<int:admin_id>/desativar",
+    methods=["PATCH"]
+)
+def desativar_administrador(admin_id):
+    if session.get("admin_id") == admin_id:
+        return {"erro": "Você não pode remover o seu próprio acesso."}, 400
+
+    return alterar_ativo("administradores", admin_id, 0)
+
+# Prepara/atualiza o banco ao carregar o app (local ou PythonAnywhere).
+preparar_banco()
 
 if __name__ == "__main__":
     preparar_tabela_alertas()
