@@ -51,7 +51,7 @@ main { margin-left: 210px; padding: 32px; max-width: 1040px; }
 /* ===== Cards ===== */
 .card { background: var(--card); border: 1px solid var(--borda); border-radius: var(--raio); padding: 18px; }
 .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
-.resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
 @media (max-width: 720px) { .resumo { grid-template-columns: 1fr 1fr; } }
 .numero { font-size: 2rem; font-weight: 700; line-height: 1.1; margin-top: 4px; }
 .numero.v { color: var(--verde); } .numero.r { color: var(--vermelho); } .numero.amarelo { color: var(--amarelo); }
@@ -137,3 +137,48 @@ td { vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--bord
 #filtro-prof-painel {
   margin-bottom: 16px;
 }
+/* ===== Anexos ===== */
+.titulo-secao { font-size: 1rem; margin: 28px 0 10px; padding-top: 20px; border-top: 1px solid var(--borda); }
+.anexos { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.anexo { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; }
+.anexo-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.anexo-nome { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anexo-nome:hover { text-decoration: underline; }
+.miniatura { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; display: block; background: var(--fundo); }
+.icone-arquivo { width: 48px; height: 48px; border-radius: 6px; background: var(--fundo); color: var(--suave); font-size: .72rem; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.form-anexo { display: grid; gap: 8px; margin-top: 8px; }
+.form-anexo input[type="file"] { padding: 8px; background: var(--fundo); }
+.form-anexo .btn { justify-self: start; }
+.clipe { font-size: .78rem; font-weight: 400; color: var(--suave); margin-left: 6px; }
+
+/* ===== Aprovação de arquivos ===== */
+.selo.aguardando { background: var(--amarelo-bg); color: var(--amarelo); }
+.selo.referencia { background: #eef0f3; color: #4b5563; }
+.linha .selo.aguardando { margin-left: 6px; font-size: .72rem; vertical-align: middle; }
+.arquivos-lista { display: grid; gap: 14px; margin-bottom: 18px; }
+.arquivo-card { border: 1px solid var(--borda); border-left: 4px solid var(--borda); border-radius: 10px; padding: 14px; display: grid; gap: 10px; }
+.arquivo-card.status-pendente { border-left-color: var(--amarelo); }
+.arquivo-card.status-ajuste { border-left-color: var(--vermelho); }
+.arquivo-card.status-aprovado { border-left-color: var(--verde); }
+.arquivo-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.arquivo-topo > div { min-width: 0; }
+.previa { display: block; max-width: 100%; max-height: 360px; border-radius: 8px; border: 1px solid var(--borda); background: var(--fundo); }
+.icone-arquivo.grande { width: 90px; height: 90px; font-size: .9rem; }
+.legenda { background: var(--fundo); border-radius: 8px; padding: 10px 12px; }
+.legenda p { white-space: pre-wrap; margin-top: 2px; }
+.versoes summary { cursor: pointer; font-size: .85rem; color: var(--suave); }
+.versoes a { display: block; font-size: .85rem; padding: 4px 0 0 14px; text-decoration: underline; }
+.conversa { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.msg { border-radius: 8px; padding: 8px 12px; font-size: .9rem; background: var(--fundo); }
+.msg-gestao { background: #eef3f0; }
+.msg-aprovado { background: var(--verde-bg); }
+.msg-ajuste { background: var(--vermelho-bg); }
+.msg-nova_versao { background: #f3f4f6; }
+.msg-topo { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.msg-acao { font-size: .82rem; font-weight: 600; }
+.msg p { margin-top: 2px; white-space: pre-wrap; }
+.campo-comentario { min-height: 0; }
+.acoes-arquivo { margin-top: 0; align-items: center; }
+.acoes-arquivo .empurra { margin-left: auto; }
+.btn-aprovar { background: var(--verde); border-color: var(--verde); }
+.btn-ajuste { background: var(--card); color: var(--vermelho); border-color: var(--vermelho); }
